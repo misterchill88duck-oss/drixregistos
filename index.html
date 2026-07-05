@@ -1,0 +1,392 @@
+<!DOCTYPE html>
+<html lang="pt">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=yes">
+  <title>Registo de Baixas e Férias</title>
+  
+  <!-- Manifest inline (data URI) -->
+  <link rel="manifest" href='data:application/json;base64,ewogICJuYW1lIjogIlJlZ2lzdG8gZGUgQmFpeGFzIGUgRsOpcmlhcyIsCiAgInNob3J0X25hbWUiOiAiQmFpeGFzL0bDqXJpYXMiLAogICJkZXNjcmlwdGlvbiI6ICJBcGxpY2HDp8OjbyBwYXJhIGdlcmVyIGJhaXhhcyBlIGbDqXJpYXMiLAogICJzdGFydF91cmwiOiAiLmNvbS5iYWl4YWZlcmlhcy5hcHAiLAogICJkaXNwbGF5IjogInN0YW5kYWxvbmUiLAogICJ0aGVtZV9jb2xvciI6ICIjMjU2M2ViIiwKICAiYmFja2dyb3VuZF9jb2xvciI6ICIjZjVmN2ZhIiwKICAiaWNvbnMiOiBbCiAgICB7CiAgICAgICJzcmMiOiAiZGF0YTppbWFnZS9zdmcreG1sLDxzdmcgeG1sbnM9J2h0dHA6Ly93d3cudzMub3JnLzIwMDAvc3ZnJyB2aWV3Qm94PScwIDAgNTEyIDUxMic+PHJlY3Qgd2lkdGg9JzUxMicgaGVpZ2h0PSc1MTInIHJ4PSc2MCcgZmlsbD0nJTIzMjU2M2ViJy8+PHRleHQgeD0nMjU2JyB5PSczNDAnIGZvbnQtc2l6ZT0nMjUwJyB0ZXh0LWFuY2hvcj0nbWlkZGxlJyBmaWxsPSd3aGl0ZScgZm9udC1mYW1pbHk9J3NhbnMtc2VyaWYnPvCfjI08L3RleHQ+PC9zdmc+IgogICAgfQogIF0KfQ=='>
+
+  <style>
+    /* ... seu CSS existente ... */
+    * { box-sizing: border-box; font-family: system-ui, sans-serif; }
+    body { max-width: 700px; margin: 2rem auto; padding: 1rem; background: #f5f7fa; }
+    .card { background: #fff; border-radius: 12px; padding: 1.5rem; box-shadow: 0 2px 8px rgba(0,0,0,0.1); margin-bottom: 1.5rem; }
+    .totals { display: flex; gap: 1.5rem; flex-wrap: wrap; align-items: center; }
+    .totals span { background: #eef2f6; padding: 0.3rem 1rem; border-radius: 30px; }
+    .sick { color: #b91c1c; }
+    .holiday { color: #1e6f5c; }
+    .remaining { color: #2563eb; font-weight: bold; }
+    .form-row { display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: flex-end; }
+    .form-group { display: flex; flex-direction: column; gap: 0.2rem; }
+    .form-group input, .form-group select { padding: 0.4rem; border: 1px solid #ccc; border-radius: 6px; }
+    .btn { background: #2563eb; color: #fff; border: none; padding: 0.4rem 1.2rem; border-radius: 6px; cursor: pointer; }
+    .btn-danger { background: #dc2626; }
+    .btn-secondary { background: #6b7280; }
+    .btn-success { background: #16a34a; }
+    table { width: 100%; border-collapse: collapse; margin-top: 0.5rem; }
+    th, td { padding: 0.4rem; text-align: left; border-bottom: 1px solid #ddd; }
+    .badge { padding: 0.1rem 0.6rem; border-radius: 20px; font-size: 0.8rem; font-weight: 600; }
+    .badge-sick { background: #fee2e2; color: #991b1b; }
+    .badge-holiday { background: #d1fae5; color: #065f46; }
+    .delete-btn { background: none; border: none; color: #999; cursor: pointer; }
+    .delete-btn:hover { color: #dc2626; }
+    .msg { padding: 0.5rem; border-radius: 6px; margin-top: 0.5rem; display: none; }
+    .msg.show { display: block; }
+    .msg.error { background: #fee2e2; color: #991b1b; }
+    .msg.success { background: #d1fae5; color: #065f46; }
+    .footer { display: flex; gap: 0.5rem; flex-wrap: wrap; justify-content: flex-end; margin-top: 1rem; }
+    .holiday-info { font-size: 0.9rem; color: #1e6f5c; background: #eef2f6; padding: 0.2rem 1rem; border-radius: 30px; }
+  </style>
+</head>
+<body>
+
+  <div class="card">
+    <h2>📋 Registo de Baixas & Férias</h2>
+    <div class="totals">
+      <span class="sick">🤒 Baixa: <strong id="totalSick">0</strong> dias</span>
+      <span class="holiday">🏖️ Férias usadas: <strong id="totalHoliday">0</strong> dias</span>
+      <span class="remaining">📅 Férias restantes: <strong id="remainingHoliday">20</strong> dias</span>
+      <span>📊 Total registado: <strong id="totalDias">0</strong> dias</span>
+    </div>
+    <div style="margin-top:0.5rem; font-size:0.9rem; color:#374151;">
+      <span class="holiday-info">⏳ Base: 20 dias de férias por ano</span>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>➕ Adicionar</h3>
+    <div class="form-row">
+      <div class="form-group">
+        <label>Data</label>
+        <input type="date" id="dateInput">
+      </div>
+      <div class="form-group">
+        <label>Tipo</label>
+        <select id="typeInput">
+          <option value="sick">Baixa</option>
+          <option value="holiday">Férias</option>
+        </select>
+      </div>
+      <div class="form-group">
+        <label>Dias</label>
+        <input type="number" id="daysInput" min="0.5" step="0.5" value="1">
+      </div>
+      <button class="btn" id="addBtn">➕ Adicionar</button>
+    </div>
+    <div id="feedback" class="msg"></div>
+  </div>
+
+  <div class="card">
+    <div style="display:flex; justify-content:space-between; flex-wrap:wrap; gap:0.5rem;">
+      <h3 style="margin:0;">📋 Histórico</h3>
+      <div>
+        <button class="btn btn-secondary" id="backupBtn">💾 Backup</button>
+        <button class="btn btn-success" id="restoreBtn">↩️ Restaurar</button>
+        <button class="btn btn-danger" id="clearBtn">🗑️ Limpar</button>
+        <input type="file" id="fileRestore" accept=".json" style="display:none">
+      </div>
+    </div>
+    <div style="overflow-x:auto;">
+      <table>
+        <thead><tr><th>Data</th><th>Tipo</th><th>Dias</th><th></th></tr></thead>
+        <tbody id="entriesBody"><tr><td colspan="4" style="text-align:center; color:#999;">Nenhum registo</td></tr></tbody>
+      </table>
+    </div>
+    <div class="footer">
+      <span style="font-size:0.85rem; color:#666;">💾 Os dados ficam guardados no navegador (localStorage).</span>
+    </div>
+  </div>
+
+  <script>
+    (function() {
+      // ----- DADOS PADRÃO (os seus 6 registos) -----
+      const DEFAULT_ENTRIES = [
+        { date: '2026-01-15', type: 'holiday', days: 2 },
+        { date: '2026-02-01', type: 'holiday', days: 1 },
+        { date: '2026-03-10', type: 'sick', days: 6 },
+        { date: '2026-05-10', type: 'holiday', days: 6 },
+        { date: '2026-06-01', type: 'holiday', days: 6 },
+        { date: '2026-06-05', type: 'sick', days: 4 }
+      ];
+
+      const ANNUAL_HOLIDAY_DAYS = 20; // dias de férias por ano
+
+      // ----- Estado -----
+      let entries = [];
+
+      // ----- DOM -----
+      const dateInput = document.getElementById('dateInput');
+      const typeInput = document.getElementById('typeInput');
+      const daysInput = document.getElementById('daysInput');
+      const addBtn = document.getElementById('addBtn');
+      const tbody = document.getElementById('entriesBody');
+      const totalSick = document.getElementById('totalSick');
+      const totalHoliday = document.getElementById('totalHoliday');
+      const remainingHoliday = document.getElementById('remainingHoliday');
+      const totalDias = document.getElementById('totalDias');
+      const feedback = document.getElementById('feedback');
+      const clearBtn = document.getElementById('clearBtn');
+      const backupBtn = document.getElementById('backupBtn');
+      const restoreBtn = document.getElementById('restoreBtn');
+      const fileRestore = document.getElementById('fileRestore');
+
+      // ----- Definir data de hoje -----
+      function setToday() {
+        const hoje = new Date();
+        const ano = hoje.getFullYear();
+        const mes = String(hoje.getMonth() + 1).padStart(2, '0');
+        const dia = String(hoje.getDate()).padStart(2, '0');
+        dateInput.value = `${ano}-${mes}-${dia}`;
+      }
+      setToday();
+
+      // ----- Carregar dados -----
+      function loadEntries() {
+        try {
+          const stored = localStorage.getItem('sickHolidayEntries');
+          if (stored) {
+            const parsed = JSON.parse(stored);
+            if (Array.isArray(parsed) && parsed.length > 0) {
+              entries = parsed.filter(e => e.date && e.type && typeof e.days === 'number' && e.days > 0);
+              return;
+            }
+          }
+        } catch (e) {
+          console.warn('Erro ao ler localStorage:', e);
+        }
+        entries = JSON.parse(JSON.stringify(DEFAULT_ENTRIES));
+        saveEntries();
+      }
+
+      function saveEntries() {
+        try {
+          localStorage.setItem('sickHolidayEntries', JSON.stringify(entries));
+        } catch (e) {
+          console.warn('Erro ao guardar localStorage:', e);
+        }
+      }
+
+      // ----- Mostrar mensagem -----
+      function showMessage(text, type = 'success') {
+        feedback.textContent = text;
+        feedback.className = 'msg show ' + type;
+        setTimeout(() => {
+          feedback.className = 'msg';
+        }, 4000);
+      }
+
+      // ----- Renderizar -----
+      function render() {
+        const sorted = [...entries].sort((a, b) => (a.date < b.date ? 1 : -1));
+
+        tbody.innerHTML = '';
+        if (sorted.length === 0) {
+          tbody.innerHTML = `<tr><td colspan="4" style="text-align:center;color:#999;">Nenhum registo</td></tr>`;
+        } else {
+          sorted.forEach(entry => {
+            const idx = entries.indexOf(entry);
+            const tr = document.createElement('tr');
+            const dataFormat = entry.date.split('-').reverse().join('/');
+            const tipoLabel = entry.type === 'sick' ? 'Baixa' : 'Férias';
+            const badgeClass = entry.type === 'sick' ? 'badge-sick' : 'badge-holiday';
+            tr.innerHTML = `
+              <td>${dataFormat}</td>
+              <td><span class="badge ${badgeClass}">${tipoLabel}</span></td>
+              <td>${entry.days}</td>
+              <td><button class="delete-btn" data-index="${idx}" title="Remover">✕</button></td>
+            `;
+            tbody.appendChild(tr);
+          });
+        }
+
+        // Calcular totais
+        let sick = 0, holiday = 0;
+        entries.forEach(e => {
+          if (e.type === 'sick') sick += e.days;
+          else if (e.type === 'holiday') holiday += e.days;
+        });
+        totalSick.textContent = sick.toFixed(1);
+        totalHoliday.textContent = holiday.toFixed(1);
+        const remaining = Math.max(0, ANNUAL_HOLIDAY_DAYS - holiday);
+        remainingHoliday.textContent = remaining.toFixed(1);
+        totalDias.textContent = (sick + holiday).toFixed(1);
+
+        // Ligar eventos de eliminar
+        document.querySelectorAll('.delete-btn').forEach(btn => {
+          btn.addEventListener('click', function(e) {
+            const index = parseInt(this.dataset.index, 10);
+            if (!isNaN(index) && confirm('Remover este registo?')) {
+              entries.splice(index, 1);
+              saveEntries();
+              render();
+              showMessage('Registo removido.', 'success');
+            }
+          });
+        });
+      }
+
+      // ----- Adicionar -----
+      function addEntry() {
+        const date = dateInput.value;
+        const type = typeInput.value;
+        const days = parseFloat(daysInput.value);
+
+        if (!date) {
+          showMessage('❌ Selecione uma data.', 'error');
+          return;
+        }
+        if (isNaN(days) || days <= 0) {
+          showMessage('❌ Dias inválidos (tem de ser > 0).', 'error');
+          return;
+        }
+
+        // Verificar se o utilizador está a exceder as férias
+        if (type === 'holiday') {
+          const used = entries.filter(e => e.type === 'holiday').reduce((sum, e) => sum + e.days, 0);
+          if (used + days > ANNUAL_HOLIDAY_DAYS) {
+            showMessage(`⚠️ Aviso: vai ultrapassar os ${ANNUAL_HOLIDAY_DAYS} dias de férias (já usou ${used.toFixed(1)}).`, 'error');
+            // Não impede, mas avisa
+          }
+        }
+
+        entries.push({ date, type, days });
+        saveEntries();
+        render();
+        showMessage(`✅ Adicionado: ${days} dia(s) de ${type === 'sick' ? 'baixa' : 'férias'} em ${date}`, 'success');
+
+        // Avançar data +1 dia
+        const next = new Date(date);
+        next.setDate(next.getDate() + 1);
+        const ano = next.getFullYear();
+        const mes = String(next.getMonth() + 1).padStart(2, '0');
+        const dia = String(next.getDate()).padStart(2, '0');
+        dateInput.value = `${ano}-${mes}-${dia}`;
+        daysInput.value = '1';
+      }
+
+      // ----- Limpar tudo -----
+      function clearAll() {
+        if (entries.length === 0) return;
+        if (confirm('Eliminar TODOS os registos?')) {
+          entries = [];
+          saveEntries();
+          render();
+          showMessage('🗑️ Todos os registos foram eliminados.', 'success');
+        }
+      }
+
+      // ----- Backup (JSON) -----
+      function backupData() {
+        if (entries.length === 0) {
+          showMessage('❌ Não há registos para backup.', 'error');
+          return;
+        }
+        const json = JSON.stringify(entries, null, 2);
+        const blob = new Blob([json], { type: 'application/json' });
+        const link = document.createElement('a');
+        link.href = URL.createObjectURL(blob);
+        link.download = `backup_${new Date().toISOString().slice(0,10)}.json`;
+        link.click();
+        URL.revokeObjectURL(link.href);
+        showMessage('💾 Backup guardado com sucesso!', 'success');
+      }
+
+      // ----- Restaurar (carregar JSON) -----
+      function restoreFromFile(file) {
+        const reader = new FileReader();
+        reader.onload = function(e) {
+          try {
+            const dados = JSON.parse(e.target.result);
+            if (!Array.isArray(dados) || dados.length === 0) {
+              showMessage('❌ Ficheiro inválido ou vazio.', 'error');
+              return;
+            }
+            const valido = dados.every(item => item.date && item.type && typeof item.days === 'number');
+            if (!valido) {
+              showMessage('❌ Estrutura do ficheiro não é compatível.', 'error');
+              return;
+            }
+            if (entries.length > 0 && !confirm('Isto vai substituir os dados atuais. Continuar?')) return;
+            entries = dados;
+            saveEntries();
+            render();
+            showMessage(`✅ Restaurado! ${entries.length} registos carregados.`, 'success');
+          } catch (err) {
+            showMessage('❌ Erro ao ler o ficheiro: ' + err.message, 'error');
+          }
+        };
+        reader.readAsText(file);
+      }
+
+      // ----- Eventos -----
+      addBtn.addEventListener('click', addEntry);
+      clearBtn.addEventListener('click', clearAll);
+      backupBtn.addEventListener('click', backupData);
+      restoreBtn.addEventListener('click', function() {
+        fileRestore.click();
+      });
+      fileRestore.addEventListener('change', function(e) {
+        if (this.files && this.files[0]) {
+          restoreFromFile(this.files[0]);
+          this.value = '';
+        }
+      });
+      daysInput.addEventListener('keypress', e => { if (e.key === 'Enter') addEntry(); });
+      dateInput.addEventListener('keypress', e => { if (e.key === 'Enter') addEntry(); });
+
+      // ----- Iniciar -----
+      loadEntries();
+      render();
+      console.log('App iniciada. Número de registos:', entries.length);
+
+      // -------------------------------
+      // 4. REGISTO DO SERVICE WORKER (PWA)
+      // -------------------------------
+      if ('serviceWorker' in navigator) {
+        // Criar um Service Worker inline usando um Blob URL
+        const swCode = `
+          const CACHE_NAME = 'baixas-ferias-v1';
+          const urlsToCache = [
+            './',
+            './index.html'  // Assumindo que este é o nome do ficheiro (ou pode ser o próprio URL)
+          ];
+
+          self.addEventListener('install', event => {
+            event.waitUntil(
+              caches.open(CACHE_NAME)
+                .then(cache => cache.addAll(urlsToCache))
+            );
+          });
+
+          self.addEventListener('fetch', event => {
+            event.respondWith(
+              caches.match(event.request)
+                .then(response => response || fetch(event.request))
+            );
+          });
+
+          self.addEventListener('activate', event => {
+            event.waitUntil(
+              caches.keys().then(cacheNames => {
+                return Promise.all(
+                  cacheNames.filter(name => name !== CACHE_NAME)
+                    .map(name => caches.delete(name))
+                );
+              })
+            );
+          });
+        `;
+        const blob = new Blob([swCode], { type: 'application/javascript' });
+        const swUrl = URL.createObjectURL(blob);
+
+        navigator.serviceWorker.register(swUrl, { scope: './' })
+          .then(() => console.log('Service Worker registado com sucesso.'))
+          .catch(err => console.warn('Erro ao registar Service Worker:', err));
+      }
+
+    })();
+  </script>
+</body>
+</html>
